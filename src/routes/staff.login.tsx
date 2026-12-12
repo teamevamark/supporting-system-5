@@ -30,6 +30,35 @@ export const Route = createFileRoute("/staff/login")({
 });
 
 
+function StaffLoginPage() {
+  const navigate = useNavigate();
+  const signInMobile = useServerFn(signInWithMobile);
+  const resetPassword = useServerFn(resetStaffPasswordWithDob);
+  const registerFn = useServerFn(registerStaffProfile);
+
+  // Fetch Panchayaths for registration
+  const fetchPanchayaths = useServerFn(listPublicPanchayaths);
+  const [panchayaths, setPanchayaths] = useState<Array<{ id: string; name: string; district: string }>>([]);
+  const [loadingPanchayaths, setLoadingPanchayaths] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setLoadingPanchayaths(true);
+    fetchPanchayaths()
+      .then((data) => {
+        if (active) setPanchayaths(data);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoadingPanchayaths(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [fetchPanchayaths]);
+
+  const [activeTab, setActiveTab] = useState<"login" | "register">("login");
+  // ... rest of the existing state and form logic
 
 
 function StaffLoginPage() {
