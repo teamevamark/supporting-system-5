@@ -132,7 +132,7 @@ Preferences: ${form.job_preferences.join(", ")}`;
               <TabsTrigger value="register">Register Profile (രജിസ്ട്രേഷൻ)</TabsTrigger>
             </TabsList>
 
-            {/* TAB 1: LOGIN (Existing Form) */}
+      {/* TAB 1: LOGIN (Existing Form) */}
 <TabsContent value="login">
   {/* Existing login form & reset password dialog */}
 </TabsContent>
