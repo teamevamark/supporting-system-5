@@ -57,11 +57,11 @@ export type AdminJob = {
   cash_reward_amount: number | null;
   cash_reward_variable: boolean;
   points_reward: number;
-creator: {
+  creator: {
     full_name: string;
     mobile_number: string | null;
   } | null;
-  
+
   details: {
     job_explanation: string;
     contact_person_name: string;
@@ -95,14 +95,16 @@ export const getStaffWalletTransactions = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("wallet_transactions")
-      .select(`
+      .select(
+        `
         id,
         job_id,
         wallet_type,
         amount,
         created_at,
         jobs:job_id (title)
-      `)
+      `,
+      )
       .eq("staff_id", context.userId)
       .order("created_at", { ascending: false });
 
@@ -118,9 +120,7 @@ export const getStaffWalletTransactions = createServerFn({ method: "GET" })
     }));
   });
 
-
-
-export type StaffJob = Omit<AdminJob, "applicants"> & {
+export type StaffJob = Omit<AdminJob, "applicants" | "creator"> & {
   is_claimed: boolean;
   application_id?: string;
   details: AdminJob["details"];
@@ -145,8 +145,10 @@ export const listAdminJobs = createServerFn({ method: "GET" })
     if (jobsError) throw new Error("Could not load jobs.");
     if (!jobs?.length) return [];
 
-       const jobIds = jobs.map((job) => job.id);
-    const wardIds = [...new Set(jobs.map((job) => job.ward_id).filter((id): id is string => id !== null))];
+    const jobIds = jobs.map((job) => job.id);
+    const wardIds = [
+      ...new Set(jobs.map((job) => job.ward_id).filter((id): id is string => id !== null)),
+    ];
     const panchayathIds = [
       ...new Set(jobs.map((job) => job.panchayath_id).filter((id): id is string => id !== null)),
     ];
@@ -157,7 +159,9 @@ export const listAdminJobs = createServerFn({ method: "GET" })
         db.from("job_category_mappings").select("job_id, category_id").in("job_id", jobIds),
         db
           .from("job_applications")
-          .select("id, job_id, staff_id, created_at, work_status, remarks, status_updated_at, reward_approved_at, approved_cash_amount, approved_points_amount")
+          .select(
+            "id, job_id, staff_id, created_at, work_status, remarks, status_updated_at, reward_approved_at, approved_cash_amount, approved_points_amount",
+          )
           .in("job_id", jobIds)
           .eq("status", "applied"),
         panchayathIds.length
@@ -180,7 +184,9 @@ export const listAdminJobs = createServerFn({ method: "GET" })
 
     const categoryIds = [...new Set((assignmentsResult.data ?? []).map((row) => row.category_id))];
     const staffIds = [...new Set((applicationsResult.data ?? []).map((row) => row.staff_id))];
-    const creatorIds = [...new Set(jobs.map((j) => j.created_by).filter((id): id is string => Boolean(id)))];
+    const creatorIds = [
+      ...new Set(jobs.map((j) => j.created_by).filter((id): id is string => Boolean(id))),
+    ];
     const allProfileIds = [...new Set([...staffIds, ...creatorIds])];
 
     const [categoriesResult, profilesResult] = await Promise.all([
@@ -188,7 +194,10 @@ export const listAdminJobs = createServerFn({ method: "GET" })
         ? db.from("job_categories").select("id, name").in("id", categoryIds)
         : Promise.resolve({ data: [], error: null }),
       allProfileIds.length
-        ? db.from("profiles").select("user_id, full_name, mobile_number").in("user_id", allProfileIds)
+        ? db
+            .from("profiles")
+            .select("user_id, full_name, mobile_number")
+            .in("user_id", allProfileIds)
         : Promise.resolve({ data: [], error: null }),
     ]);
 
@@ -197,17 +206,21 @@ export const listAdminJobs = createServerFn({ method: "GET" })
     }
 
     const detailsByJob = new Map((detailsResult.data ?? []).map((item) => [item.job_id, item]));
-    const categoryNameById = new Map((categoriesResult.data ?? []).map((item) => [item.id, item.name]));
-    const panchayathById = new Map((panchayathsResult.data ?? []).map((item) => [item.id, item.name]));
+    const categoryNameById = new Map(
+      (categoriesResult.data ?? []).map((item) => [item.id, item.name]),
+    );
+    const panchayathById = new Map(
+      (panchayathsResult.data ?? []).map((item) => [item.id, item.name]),
+    );
     const wardById = new Map((wardsResult.data ?? []).map((item) => [item.id, item]));
     const profileById = new Map(
       (profilesResult.data ?? []).map((item) => [
         item.user_id,
         { full_name: item.full_name, mobile_number: item.mobile_number },
-      ])
+      ]),
     );
 
-       return jobs.map((job) => {
+    return jobs.map((job) => {
       const ward = job.ward_id ? wardById.get(job.ward_id) : undefined;
       const details = detailsByJob.get(job.id);
       const panchayathName = job.panchayath_id
@@ -235,13 +248,12 @@ export const listAdminJobs = createServerFn({ method: "GET" })
         category_names: (assignmentsResult.data ?? [])
           .filter((assignment) => assignment.job_id === job.id)
           .map((assignment) => categoryNameById.get(assignment.category_id) ?? "Job category"),
-               cash_reward_amount: job.cash_reward_amount,
+        cash_reward_amount: job.cash_reward_amount,
         cash_reward_variable: Boolean(job.cash_reward_variable),
         points_reward: job.points_reward ?? 0,
         creator: null, // Add this line
         details: details
           ? {
-
               job_explanation: details.job_explanation,
               contact_person_name: details.contact_person_name,
               contact_phone_number: details.contact_phone_number,
@@ -260,7 +272,7 @@ export const listAdminJobs = createServerFn({ method: "GET" })
               work_status: (application.work_status as any) ?? "assigned",
               remarks: application.remarks ?? null,
               status_updated_at: application.status_updated_at ?? null,
-                           reward_approved_at: application.reward_approved_at ?? null,
+              reward_approved_at: application.reward_approved_at ?? null,
               approved_cash_amount: application.approved_cash_amount ?? null,
               approved_points_amount: application.approved_points_amount ?? null,
             };
@@ -269,11 +281,11 @@ export const listAdminJobs = createServerFn({ method: "GET" })
     });
   });
 
-
 export const approveStaffReward = createServerFn({ method: "POST" })
-
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { application_id: string; approved_cash_amount?: number | null }) => input)
+  .inputValidator(
+    (input: { application_id: string; approved_cash_amount?: number | null }) => input,
+  )
   .handler(async ({ data, context }) => {
     await assertJobAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -308,13 +320,14 @@ export const createJob = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const db = adminJobsClient(supabaseAdmin);
     const [categoriesResult, panchayathResult, wardResult] = await Promise.all([
-      db
-        .from("job_categories")
-        .select("id")
-        .in("id", data.category_ids)
-        .eq("is_active", true),
+      db.from("job_categories").select("id").in("id", data.category_ids).eq("is_active", true),
       data.panchayath_id
-        ? db.from("panchayaths").select("id").eq("id", data.panchayath_id).eq("is_active", true).maybeSingle()
+        ? db
+            .from("panchayaths")
+            .select("id")
+            .eq("id", data.panchayath_id)
+            .eq("is_active", true)
+            .maybeSingle()
         : Promise.resolve({ data: null, error: null }),
       data.panchayath_id && data.ward_id
         ? db
@@ -363,9 +376,9 @@ export const createJob = createServerFn({ method: "POST" })
       contact_person_name: data.contact_person_name,
       contact_phone_number: data.contact_phone_number,
     });
-    const { error: assignmentsError } = await db.from("job_category_mappings").insert(
-      data.category_ids.map((category_id) => ({ job_id: job.id, category_id })),
-    );
+    const { error: assignmentsError } = await db
+      .from("job_category_mappings")
+      .insert(data.category_ids.map((category_id) => ({ job_id: job.id, category_id })));
     if (detailsError || assignmentsError) {
       await db.from("jobs").delete().eq("id", job.id);
       throw new Error("Could not finish saving the job. Please try again.");
@@ -436,7 +449,9 @@ export const updateStaffJobStatus = createServerFn({ method: "POST" })
     }
 
     if (!updated?.length) {
-      throw new Error("Could not find your claimed record for this job. Please refresh and try again.");
+      throw new Error(
+        "Could not find your claimed record for this job. Please refresh and try again.",
+      );
     }
 
     return { success: true };
@@ -450,7 +465,9 @@ export const listStaffJobs = createServerFn({ method: "GET" })
 
     const { data: applications, error: applicationsError } = await db
       .from("job_applications")
-      .select("id, job_id, work_status, remarks, status_updated_at, reward_approved_at, approved_cash_amount, approved_points_amount")
+      .select(
+        "id, job_id, work_status, remarks, status_updated_at, reward_approved_at, approved_cash_amount, approved_points_amount",
+      )
       .eq("staff_id", context.userId)
       .eq("status", "applied");
 
@@ -478,7 +495,9 @@ export const listStaffJobs = createServerFn({ method: "GET" })
     if (!jobs.length) return [];
 
     const jobIds = jobs.map((job) => job.id);
-    const wardIds = [...new Set(jobs.map((job) => job.ward_id).filter((id): id is string => id !== null))];
+    const wardIds = [
+      ...new Set(jobs.map((job) => job.ward_id).filter((id): id is string => id !== null)),
+    ];
     const panchayathIds = [
       ...new Set(jobs.map((job) => job.panchayath_id).filter((id): id is string => id !== null)),
     ];
@@ -505,15 +524,21 @@ export const listStaffJobs = createServerFn({ method: "GET" })
       throw new Error("Could not load job information.");
     }
 
-    const categoryIds = [...new Set((assignmentsResult.data ?? []).map((assignment) => assignment.category_id))];
+    const categoryIds = [
+      ...new Set((assignmentsResult.data ?? []).map((assignment) => assignment.category_id)),
+    ];
     const categoriesResult = categoryIds.length
       ? await db.from("job_categories").select("id, name").in("id", categoryIds)
       : { data: [], error: null };
     if (categoriesResult.error) throw new Error("Could not load job categories.");
 
-    const categoryNameById = new Map((categoriesResult.data ?? []).map((item) => [item.id, item.name]));
+    const categoryNameById = new Map(
+      (categoriesResult.data ?? []).map((item) => [item.id, item.name]),
+    );
     const detailsByJob = new Map((detailsResult.data ?? []).map((item) => [item.job_id, item]));
-    const panchayathById = new Map((panchayathsResult.data ?? []).map((item) => [item.id, item.name]));
+    const panchayathById = new Map(
+      (panchayathsResult.data ?? []).map((item) => [item.id, item.name]),
+    );
     const wardById = new Map((wardsResult.data ?? []).map((item) => [item.id, item]));
 
     return jobs.map((job) => {

@@ -80,6 +80,42 @@ import { createWardNumbers } from "@/lib/location-utils";
 import { supabase } from "@/integrations/supabase/client";
 import { Route as AdminRoute } from "./admin";
 
+const rupeeFormatter = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  maximumFractionDigits: 2,
+});
+
+function formatPerformanceDate(value: string | null): string {
+  if (!value) return "—";
+  const date = new Date(value.length === 10 ? `${value}T12:00:00` : value);
+  return Number.isNaN(date.getTime()) ? "—" : format(date, "dd MMM yyyy");
+}
+
+function performanceStatusLabel(status: string): string {
+  switch (status) {
+    case "assigned":
+      return "Assigned";
+    case "in_progress":
+      return "In progress";
+    case "unable_to_complete":
+      return "Unable to complete";
+    case "completed":
+      return "Completed";
+    default:
+      return status.replaceAll("_", " ");
+  }
+}
+
+function performanceStatusVariant(
+  status: string,
+): "default" | "secondary" | "destructive" | "outline" {
+  if (status === "completed") return "secondary";
+  if (status === "unable_to_complete") return "destructive";
+  if (status === "assigned") return "outline";
+  return "default";
+}
+
 export const Route = createFileRoute("/admin/staff")({
   beforeLoad: ({ context }) => {
     const access = (context as any).access;
@@ -168,7 +204,6 @@ function StaffPage() {
   const [filterWards, setFilterWards] = useState<Array<{ id: string; ward_number: number }>>([]);
 
   const [performanceStaff, setPerformanceStaff] = useState<StaffDirectoryMember | null>(null);
-
 
   useEffect(() => {
     const wardIds = Array.from(new Set(staff.map((s) => s.ward_id).filter(Boolean)));
@@ -552,7 +587,7 @@ function StaffPage() {
                   <TableHead>Location</TableHead>
                   <TableHead>Job category</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead className="w-36 text-right">Actions</TableHead>
+                  <TableHead className="w-44 text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -560,7 +595,9 @@ function StaffPage() {
                   <TableRow key={member.user_id}>
                     <TableCell>
                       <div className="font-medium">{member.full_name}</div>
-                      <div className="text-xs text-muted-foreground">+91 {member.mobile_number}</div>
+                      <div className="text-xs text-muted-foreground">
+                        +91 {member.mobile_number}
+                      </div>
                     </TableCell>
                     <TableCell>
                       {panchayathName(member.panchayath_id)}
@@ -575,55 +612,66 @@ function StaffPage() {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
-                      {canManageStaff && (
-                        <div className="flex items-center justify-end gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            title="Edit staff details"
-                            onClick={() => startEdit(member)}
-                          >
-                            <Pencil className="size-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            title="Reset password"
-                            onClick={() => {
-                              setResetMember(member);
-                              setResetError(null);
-                              setNewPassword("");
-                              setConfirmPassword("");
-                            }}
-                          >
-                            <KeyRound className="size-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            title={member.is_active ? "Deactivate" : "Activate"}
-                            onClick={() => void toggleStatus(member)}
-                          >
-                            {member.is_active ? (
-                              <UserRoundX className="size-4" />
-                            ) : (
-                              <UserRoundCheck className="size-4" />
-                            )}
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="text-destructive hover:text-destructive"
-                            title="Delete staff"
-                            onClick={() => {
-                              setDeletingMember(member);
-                              setDeleteError(null);
-                            }}
-                          >
-                            <Trash2 className="size-4" />
-                          </Button>
-                        </div>
-                      )}
+                      <div className="flex items-center justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          title="View staff performance"
+                          aria-label={`View performance for ${member.full_name}`}
+                          onClick={() => setPerformanceStaff(member)}
+                        >
+                          <BarChart3 className="size-4" />
+                        </Button>
+                        {canManageStaff && (
+                          <>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              title="Edit staff details"
+                              onClick={() => startEdit(member)}
+                            >
+                              <Pencil className="size-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              title="Reset password"
+                              onClick={() => {
+                                setResetMember(member);
+                                setResetError(null);
+                                setNewPassword("");
+                                setConfirmPassword("");
+                              }}
+                            >
+                              <KeyRound className="size-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              title={member.is_active ? "Deactivate" : "Activate"}
+                              onClick={() => void toggleStatus(member)}
+                            >
+                              {member.is_active ? (
+                                <UserRoundX className="size-4" />
+                              ) : (
+                                <UserRoundCheck className="size-4" />
+                              )}
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="text-destructive hover:text-destructive"
+                              title="Delete staff"
+                              onClick={() => {
+                                setDeletingMember(member);
+                                setDeleteError(null);
+                              }}
+                            >
+                              <Trash2 className="size-4" />
+                            </Button>
+                          </>
+                        )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -632,6 +680,125 @@ function StaffPage() {
           </div>
         )}
       </div>
+
+      <Dialog
+        open={!!performanceStaff}
+        onOpenChange={(isOpen) => !isOpen && setPerformanceStaff(null)}
+      >
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>Staff Performance</DialogTitle>
+            <DialogDescription>
+              Assignment history and approved rewards for {performanceStaff?.full_name}.
+            </DialogDescription>
+          </DialogHeader>
+          {performanceStaff && (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                <span>+91 {performanceStaff.mobile_number}</span>
+                <Badge variant={performanceStaff.is_active ? "secondary" : "outline"}>
+                  {performanceStaff.is_active ? "Active staff" : "Inactive staff"}
+                </Badge>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <Card className="p-4">
+                  <p className="text-sm text-muted-foreground">Jobs claimed</p>
+                  <p className="mt-2 text-2xl font-semibold">
+                    {performanceStaff.performance.totalClaimed}
+                  </p>
+                </Card>
+                <Card className="p-4">
+                  <p className="text-sm text-muted-foreground">Completion rate</p>
+                  <p className="mt-2 text-2xl font-semibold">
+                    {performanceStaff.performance.completionRate}%
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {performanceStaff.performance.completedCount} completed
+                  </p>
+                </Card>
+                <Card className="p-4">
+                  <p className="text-sm text-muted-foreground">Assigned / in progress</p>
+                  <p className="mt-2 text-2xl font-semibold">
+                    {performanceStaff.performance.inProgressCount}
+                  </p>
+                </Card>
+                <Card className="p-4">
+                  <p className="text-sm text-muted-foreground">Unable to complete</p>
+                  <p className="mt-2 text-2xl font-semibold">
+                    {performanceStaff.performance.unableToCompleteCount}
+                  </p>
+                </Card>
+                <Card className="p-4">
+                  <p className="text-sm text-muted-foreground">Approved cash earned</p>
+                  <p className="mt-2 text-2xl font-semibold">
+                    {rupeeFormatter.format(performanceStaff.performance.totalCashEarned)}
+                  </p>
+                </Card>
+                <Card className="p-4">
+                  <p className="text-sm text-muted-foreground">Approved points earned</p>
+                  <p className="mt-2 text-2xl font-semibold">
+                    {performanceStaff.performance.totalPointsEarned}
+                  </p>
+                </Card>
+              </div>
+
+              <section className="space-y-3" aria-label="Recent job history">
+                <div>
+                  <h3 className="font-medium">Recent assignments</h3>
+                  <p className="text-sm text-muted-foreground">
+                    Showing up to the 10 most recent jobs.
+                  </p>
+                </div>
+                {performanceStaff.performance.recentJobs.length === 0 ? (
+                  <EmptyState
+                    title="No job history yet"
+                    description="Claimed jobs will appear here."
+                  />
+                ) : (
+                  <div className="space-y-3">
+                    {performanceStaff.performance.recentJobs.map((job: StaffPerformanceJob) => (
+                      <article key={job.id} className="space-y-3 rounded-lg border p-4">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                          <div className="min-w-0 space-y-1">
+                            <h4 className="break-words font-medium">{job.job_title}</h4>
+                            <p className="text-sm text-muted-foreground">
+                              Scheduled {formatPerformanceDate(job.start_date)} –{" "}
+                              {formatPerformanceDate(job.end_date)}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              Claimed {formatPerformanceDate(job.applied_at)}
+                              {job.status_updated_at &&
+                                ` · Updated ${formatPerformanceDate(job.status_updated_at)}`}
+                            </p>
+                          </div>
+                          <Badge
+                            variant={performanceStatusVariant(job.work_status)}
+                            className="shrink-0"
+                          >
+                            {performanceStatusLabel(job.work_status)}
+                          </Badge>
+                        </div>
+                        {job.remarks && (
+                          <p className="whitespace-pre-wrap break-words border-t pt-3 text-sm text-muted-foreground">
+                            {job.remarks}
+                          </p>
+                        )}
+                        <p className="text-sm">
+                          <span className="font-medium">Reward: </span>
+                          {job.reward_approved_at
+                            ? `${rupeeFormatter.format(job.approved_cash_amount)} · ${job.approved_points_amount} points`
+                            : "Not approved"}
+                        </p>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Edit Staff Dialog */}
       <Dialog open={!!editingMember} onOpenChange={(open) => !open && setEditingMember(null)}>
@@ -706,8 +873,8 @@ function StaffPage() {
                           loadingEditWards
                             ? "Loading wards…"
                             : editWards.length === 0
-                            ? "No wards available"
-                            : "Choose a ward"
+                              ? "No wards available"
+                              : "Choose a ward"
                         }
                       />
                     </SelectTrigger>
@@ -759,7 +926,8 @@ function StaffPage() {
           <DialogHeader>
             <DialogTitle>Reset Password</DialogTitle>
             <DialogDescription>
-              Set a new password for <strong>{resetMember?.full_name}</strong> (+91 {resetMember?.mobile_number}).
+              Set a new password for <strong>{resetMember?.full_name}</strong> (+91{" "}
+              {resetMember?.mobile_number}).
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleResetPassword} className="space-y-4">
@@ -807,8 +975,9 @@ function StaffPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete Staff Member</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to permanently delete <strong>{deletingMember?.full_name}</strong>?
-              This action cannot be undone. Staff members who have claimed or completed jobs cannot be deleted.
+              Are you sure you want to permanently delete{" "}
+              <strong>{deletingMember?.full_name}</strong>? This action cannot be undone. Staff
+              members who have claimed or completed jobs cannot be deleted.
             </AlertDialogDescription>
           </AlertDialogHeader>
           {deleteError && <InlineError message={deleteError} />}
@@ -909,10 +1078,10 @@ function StaffPage() {
                         loadingFormWards
                           ? "Loading wards…"
                           : !selectedPanchayath
-                          ? "Choose a panchayath first"
-                          : formWards.length === 0
-                          ? "No wards available"
-                          : "Choose a ward"
+                            ? "Choose a panchayath first"
+                            : formWards.length === 0
+                              ? "No wards available"
+                              : "Choose a ward"
                       }
                     />
                   </SelectTrigger>

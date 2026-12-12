@@ -3,10 +3,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
-import {
-  normalizeStaffPerformance,
-  type StaffPerformanceSummary,
-} from "./staff-performance";
+import { normalizeStaffPerformance, type StaffPerformanceSummary } from "./staff-performance";
 import {
   adminCreateSchema,
   adminUpdateSchema,
@@ -87,10 +84,9 @@ export const resetStaffPasswordWithDob = createServerFn({ method: "POST" })
     }
 
     // 3. Update the password in Supabase Auth
-    const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(
-      profile.user_id,
-      { password: data.new_password }
-    );
+    const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(profile.user_id, {
+      password: data.new_password,
+    });
 
     if (updateError) {
       throw new Error("Could not reset password. Please try again.");
@@ -108,9 +104,24 @@ export const updateStaffMember = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const [{ data: panchayath }, { data: ward }, { data: category }] = await Promise.all([
-      context.supabase.from("panchayaths").select("id").eq("id", data.panchayath_id).eq("is_active", true).maybeSingle(),
-      context.supabase.from("wards").select("id, panchayath_id").eq("id", data.ward_id).eq("is_active", true).maybeSingle(),
-      context.supabase.from("job_categories").select("id").eq("id", data.job_category_id).eq("is_active", true).maybeSingle(),
+      context.supabase
+        .from("panchayaths")
+        .select("id")
+        .eq("id", data.panchayath_id)
+        .eq("is_active", true)
+        .maybeSingle(),
+      context.supabase
+        .from("wards")
+        .select("id, panchayath_id")
+        .eq("id", data.ward_id)
+        .eq("is_active", true)
+        .maybeSingle(),
+      context.supabase
+        .from("job_categories")
+        .select("id")
+        .eq("id", data.job_category_id)
+        .eq("is_active", true)
+        .maybeSingle(),
     ]);
 
     if (!panchayath || !ward || ward.panchayath_id !== panchayath.id || !category) {
@@ -170,7 +181,9 @@ export const deleteStaffMember = createServerFn({ method: "POST" })
       .eq("staff_id", data.user_id);
 
     if (count && count > 0) {
-      throw new Error("Cannot delete a staff member with job applications or claims. Please deactivate them instead.");
+      throw new Error(
+        "Cannot delete a staff member with job applications or claims. Please deactivate them instead.",
+      );
     }
 
     await supabaseAdmin.from("staff_members").delete().eq("user_id", data.user_id);
@@ -180,8 +193,6 @@ export const deleteStaffMember = createServerFn({ method: "POST" })
 
     return { ok: true };
   });
-
-
 
 export const getFirstAdminSetupStatus = createServerFn({ method: "GET" }).handler(async () => {
   try {
@@ -307,14 +318,8 @@ export const getCurrentUserAccess = createServerFn({ method: "GET" })
         .select("full_name, mobile_number, is_active")
         .eq("user_id", context.userId)
         .maybeSingle(),
-      context.supabase
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", context.userId),
-      context.supabase
-        .from("admin_permissions")
-        .select("permission")
-        .eq("user_id", context.userId),
+      context.supabase.from("user_roles").select("role").eq("user_id", context.userId),
+      context.supabase.from("admin_permissions").select("permission").eq("user_id", context.userId),
     ]);
 
     if (profileResult.error || !profileResult.data?.is_active) return null;
@@ -709,9 +714,7 @@ export const listStaffDirectory = createServerFn({ method: "GET" })
     if (performanceError) throw new Error("Could not load staff performance.");
 
     const profileById = new Map((profiles ?? []).map((profile) => [profile.user_id, profile]));
-    const performanceByStaffId = new Map(
-      (performanceRows ?? []).map((row) => [row.staff_id, row]),
-    );
+    const performanceByStaffId = new Map((performanceRows ?? []).map((row) => [row.staff_id, row]));
 
     return members.map((member) => {
       const profile = profileById.get(member.user_id);
@@ -723,4 +726,4 @@ export const listStaffDirectory = createServerFn({ method: "GET" })
         performance: normalizeStaffPerformance(performanceByStaffId.get(member.user_id) ?? null),
       };
     });
-
+  });
