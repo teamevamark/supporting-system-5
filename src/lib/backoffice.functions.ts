@@ -150,6 +150,104 @@ export const updateStaffMember = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const registerStaffProfile = createServerFn({ method: "POST" })
+  .inputValidator((input) => staffPublicRegisterSchema.parse(input))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    // 1. Check duplicate mobile
+    const { data: existingUser } = await supabaseAdmin
+      .from("profiles")
+      .select("user_id")
+      .eq("mobile_number", data.mobile_number)
+      .maybeSingle();
+
+    if (existingUser) {
+      throw new Error("This mobile number is already registered. Please sign in or reset password.");
+    }
+
+    // 2. Fetch or verify Panchayath and Ward
+    const { data: panchayath } = await supabaseAdmin
+      .from("panchayaths")
+      .select("id")
+      .eq("id", data.panchayath_id)
+      .maybeSingle();
+
+    if (!panchayath) {
+      throw new Error("Selected panchayath was not found.");
+    }
+
+    // Find ward matching ward_number or fallback to first ward in panchayath
+    const { data: ward } = await supabaseAdmin
+      .from("wards")
+      .select("id")
+      .eq("panchayath_id", data.panchayath_id)
+      .eq("ward_number", data.ward_number)
+      .maybeSingle();
+
+    // Default primary job category (or first available)
+    const { data: primaryCategory } = await supabaseAdmin
+      .from("job_categories")
+      .select("id")
+      .eq("is_active", true)
+      .limit(1)
+      .single();
+
+    if (!primaryCategory) {
+      throw new Error("System configuration issue: No active job category found.");
+    }
+
+    // 3. Create Auth user
+    const { data: created, error: authError } = await supabaseAdmin.auth.admin.createUser({
+      phone: `+91${data.mobile_number}`,
+      password: data.password,
+      phone_confirm: true,
+      email: data.email || undefined,
+      user_metadata: {
+        full_name: data.full_name,
+        marital_status: data.marital_status,
+        whatsapp_number: data.whatsapp_number,
+        education: data.education,
+        work_mode: data.work_mode,
+        payment_preference: data.payment_preference,
+      },
+    });
+
+    if (authError || !created.user) {
+      throw new Error(authError?.message || "Failed to create account. Please try again.");
+    }
+
+    const userId = created.user.id;
+
+    // 4. Update Profile
+    await supabaseAdmin
+      .from("profiles")
+      .update({
+        full_name: data.full_name,
+        mobile_number: data.mobile_number,
+        date_of_birth: data.date_of_birth,
+      })
+      .eq("user_id", userId);
+
+    // 5. Assign 'staff' role
+    await supabaseAdmin
+      .from("user_roles")
+      .insert({ user_id: userId, role: "staff" });
+
+    // 6. Create staff membership record
+    await supabaseAdmin.from("staff_members").insert({
+      user_id: userId,
+      panchayath_id: data.panchayath_id,
+      ward_id: ward?.id || (await supabaseAdmin.from("wards").select("id").eq("panchayath_id", data.panchayath_id).limit(1).single()).data?.id!,
+      ward_number: data.ward_number,
+      job_category_id: primaryCategory.id,
+      is_active: true,
+    });
+
+    return { ok: true, mobile_number: data.mobile_number };
+  });
+
+
 // 2. Admin Reset Password
 export const adminResetStaffPassword = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
