@@ -133,9 +133,10 @@ Preferences: ${form.job_preferences.join(", ")}`;
             </TabsList>
 
             {/* TAB 1: LOGIN (Existing Form) */}
-            <TabsContent value="login">
-              {/* Existing login form & reset password dialog */}
-            </TabsContent>
+<TabsContent value="login">
+  {/* Existing login form & reset password dialog */}
+</TabsContent>
+
 
             {/* TAB 2: REGISTER PROFILE (New Form) */}
             <TabsContent value="register">
