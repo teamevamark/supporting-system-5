@@ -152,6 +152,23 @@ export const updateStaffMember = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const listPublicPanchayaths = createServerFn({ method: "GET" })
+  .handler(async () => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
+      .from("panchayaths")
+      .select("id, name, district")
+      .eq("is_active", true)
+      .order("name", { ascending: true });
+
+    if (error) {
+      throw new Error("Failed to load panchayaths.");
+    }
+
+    return data ?? [];
+  });
+
+
 export const registerStaffProfile = createServerFn({ method: "POST" })
   .inputValidator((input) => staffPublicRegisterSchema.parse(input))
   .handler(async ({ data }) => {
