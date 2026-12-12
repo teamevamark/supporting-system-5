@@ -59,58 +59,7 @@ export const staffPublicRegisterSchema = z
     // 02. Address Details / വിലാസ വിവരങ്ങൾ
     full_address: z.string().trim().min(5, "Full address is required."),
     district: z.string().min(1, "Select district."),
-    panchayath_id: z.string().uuid("Select your panchayath."),
-    ward_number: z.coerce.number().min(1, "Enter a valid ward number.").max(100),
-
-    // 03. Educational Qualification / വിദ്യാഭ്യാസ യോഗ്യത
-    education: z.string().min(1, "Select education qualification."),
-
-    // 04. Job Preferences / ജോലി താൽപര്യങ്ങൾ
-    job_preferences: z.array(z.string()).min(1, "Select at least one job preference."),
-
-    // 05. Work Availability / ജോലി സൗകര്യങ്ങൾ
-    work_mode: z.enum(["wfh", "office", "both"]),
-    available_device: z.enum(["smartphone", "computer", "both"]),
-    internet_facility: z.enum(["yes", "no"]),
-    daily_availability: z.string().min(1, "Select daily availability."),
-    previous_experience: z.enum(["experienced", "fresher"]),
-
-    // 06. Payment Preference / പ്രതിഫലം ലഭിക്കുന്ന രീതി
-    payment_preference: z.enum(["upi", "bank_account"]),
-
-    // Account credentials
-    password: passwordSchema,
-    confirm_password: z.string(),
-
-    // 07. Declaration / പ്രഖ്യാപനവും സമ്മതവും
-    declaration_accepted: z.literal(true, {
-      message: "You must confirm the declaration to register.",
-    }),
-  })
-  .refine((data) => data.password === data.confirm_password, {
-    path: ["confirm_password"],
-    message: "Passwords do not match.",
-  });
-
-
-
-
-export type StaffPublicRegisterInput = z.infer<typeof staffPublicRegisterSchema>;
-  .object({
-    // 01. Personal Information / വ്യക്തിഗത വിവരങ്ങൾ
-    full_name: z.string().trim().min(2, "Full name is required.").max(120),
-    mobile_number: tenDigitMobileSchema,
-    whatsapp_number: z.string().trim().optional(),
-    email: z.string().trim().email("Invalid email address.").optional().or(z.literal("")),
-    date_of_birth: z.string().refine(isCalendarDate, "Enter a valid date of birth (YYYY-MM-DD)."),
-    marital_status: z.enum(["married", "unmarried", "divorced", "widow", "other"], {
-      message: "Please select marital status.",
-    }),
-
-    // 02. Address Details / വിലാസ വിവരങ്ങൾ
-    full_address: z.string().trim().min(5, "Full address is required."),
-    district: z.string().min(1, "Select district."),
-    panchayath_id: z.string().uuid("Select your panchayath."),
+    panchayath_id: z.string().trim().optional().or(z.literal("")),
     ward_number: z.coerce.number().min(1, "Enter a valid ward number.").max(100),
 
     // 03. Educational Qualification / വിദ്യാഭ്യാസ യോഗ്യത
@@ -145,12 +94,9 @@ export type StaffPublicRegisterInput = z.infer<typeof staffPublicRegisterSchema>
 
 export type StaffPublicRegisterInput = z.infer<typeof staffPublicRegisterSchema>;
 
-  
-}
-// Replace lines 46-56 with:
 export const staffPasswordResetSchema = z
   .object({
-    mobile_number: tenDigitMobileSchema, // Fixed variable name
+    mobile_number: tenDigitMobileSchema,
     date_of_birth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Provide date of birth in YYYY-MM-DD format."),
     new_password: z.string().min(8, "New password must be at least 8 characters."),
     confirm_password: z.string().min(8, "Confirm your new password."),
@@ -161,6 +107,7 @@ export const staffPasswordResetSchema = z
   });
 
 export type StaffPasswordResetInput = z.infer<typeof staffPasswordResetSchema>;
+
 
 // Add new schemas:
 export const staffEditSchema = z.object({
