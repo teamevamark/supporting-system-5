@@ -13,12 +13,14 @@ import {
   staffCreateSchema,
   staffStatusSchema,
   staffEditSchema,
-  staffPasswordResetSchema, // <-- ADD THIS IMPORT
+  staffPasswordResetSchema,
   adminResetStaffPasswordSchema,
   deleteStaffSchema,
+  staffPublicRegisterSchema, // 👈 ADD THIS
   type AdminPermission,
   type AppRole,
 } from "./backoffice.schemas";
+
 
 type UserSupabase = SupabaseClient<Database>;
 
