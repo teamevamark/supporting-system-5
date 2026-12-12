@@ -29,25 +29,7 @@ export const Route = createFileRoute("/staff/login")({
   }),
 });
 
-const fetchPanchayaths = useServerFn(listPublicPanchayaths);
-const [panchayaths, setPanchayaths] = useState<Array<{ id: string; name: string; district: string }>>([]);
-const [loadingPanchayaths, setLoadingPanchayaths] = useState(false);
 
-useEffect(() => {
-  let active = true;
-  setLoadingPanchayaths(true);
-  fetchPanchayaths()
-    .then((data) => {
-      if (active) setPanchayaths(data);
-    })
-    .catch(() => {})
-    .finally(() => {
-      if (active) setLoadingPanchayaths(false);
-    });
-  return () => {
-    active = false;
-  };
-}, [fetchPanchayaths]);
 
 
 function StaffLoginPage() {
