@@ -38,12 +38,18 @@ export const firstSuperAdminSchema = z
     path: ["confirm_password"],
     message: "Passwords do not match.",
   });
-
+// ✅ Fix: Close isCalendarDate before the export:
 function isCalendarDate(value: string) {
   const date = new Date(`${value}T00:00:00.000Z`);
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
 
 export const staffPublicRegisterSchema = z
+  .object({
+    ...
+  });
+
+export type StaffPublicRegisterInput = z.infer<typeof staffPublicRegisterSchema>;
   .object({
     // 01. Personal Information / വ്യക്തിഗത വിവരങ്ങൾ
     full_name: z.string().trim().min(2, "Full name is required.").max(120),
