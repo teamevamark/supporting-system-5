@@ -433,40 +433,75 @@ Preferences: ${form.job_preferences.join(", ")}`;
                 </div>
 
                 {/* Section 02: Address Details */}
-                <div className="rounded-lg border p-4 space-y-4">
-                  <h3 className="font-semibold text-sm text-primary border-b pb-1">
-                    02. വിലാസ വിവരങ്ങൾ / Address Details
-                  </h3>
-                  <div className="space-y-1.5">
-                    <Label>പൂർണ്ണ വിലാസം / Full Address *</Label>
-                    <Input
-                      value={form.full_address}
-                      onChange={(e) => setForm({ ...form, full_address: e.target.value })}
-                      required
-                    />
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
-                      <Label>ജില്ല / District *</Label>
-                      <Input
-                        value={form.district}
-                        onChange={(e) => setForm({ ...form, district: e.target.value })}
-                        required
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label>വാർഡ് നമ്പർ / Ward Number *</Label>
-                      <Input
-                        type="number"
-                        min={1}
-                        max={100}
-                        value={form.ward_number}
-                        onChange={(e) => setForm({ ...form, ward_number: e.target.value })}
-                        required
-                      />
-                    </div>
-                  </div>
-                </div>
+               {/* Section 02: Address Details */}
+<div className="rounded-lg border p-4 space-y-4">
+  <h3 className="font-semibold text-sm text-primary border-b pb-1">
+    02. വിലാസ വിവരങ്ങൾ / Address Details
+  </h3>
+  <div className="space-y-1.5">
+    <Label>പൂർണ്ണ വിലാസം / Full Address *</Label>
+    <Input
+      value={form.full_address}
+      onChange={(e) => setForm({ ...form, full_address: e.target.value })}
+      placeholder="House name, Street, Post Office..."
+      required
+    />
+  </div>
+  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+    {/* District */}
+    <div className="space-y-1.5">
+      <Label>ജില്ല / District *</Label>
+      <Input
+        value={form.district}
+        onChange={(e) => setForm({ ...form, district: e.target.value })}
+        placeholder="District"
+        required
+      />
+    </div>
+
+    {/* Panchayath Dropdown */}
+    <div className="space-y-1.5">
+      <Label>പഞ്ചായത്ത് / Panchayath *</Label>
+      <Select
+        value={form.panchayath_id}
+        onValueChange={(val) => {
+          const matched = panchayaths.find((p) => p.id === val);
+          setForm({
+            ...form,
+            panchayath_id: val,
+            district: matched?.district || form.district,
+          });
+        }}
+        disabled={loadingPanchayaths}
+      >
+        <SelectTrigger>
+          <SelectValue placeholder={loadingPanchayaths ? "Loading..." : "Select Panchayath"} />
+        </SelectTrigger>
+        <SelectContent>
+          {panchayaths.map((p) => (
+            <SelectItem key={p.id} value={p.id}>
+              {p.name} ({p.district})
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+
+    {/* Ward Number */}
+    <div className="space-y-1.5">
+      <Label>വാർഡ് നമ്പർ / Ward Number *</Label>
+      <Input
+        type="number"
+        min={1}
+        max={100}
+        value={form.ward_number}
+        onChange={(e) => setForm({ ...form, ward_number: e.target.value })}
+        required
+      />
+    </div>
+  </div>
+</div>
+
 
                 {/* Section 03: Educational Qualification */}
                 <div className="rounded-lg border p-4 space-y-4">
